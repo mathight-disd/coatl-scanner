@@ -167,12 +167,10 @@
       display: inline-block;
       text-transform: uppercase;
     }
-    .loc-healey-walkup { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
-    .loc-healey-carline { background: #14532d; color: #ffffff; border: 1px solid #052e16; }
-    .loc-millmar-carline { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
-    .loc-millmar-walkup { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-    .loc-bus { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
-    .loc-daycare { background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; }
+    .loc-millmar-walkup { background: #14532d; color: #ffffff; border: 1px solid #052e16; } /* Dark Green */
+    .loc-millmar-carline { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; } /* Red */
+    .loc-healey-walkup { background: #dcfce7; color: #166534; border: 1px solid #86efac; } /* Light Green */
+    .loc-healey-carline { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; } /* Blue */
     .loc-default { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
 
     /* Bright Stable Highlight Classes */
@@ -442,8 +440,6 @@
       if (l.includes('healey') && l.includes('car'))  return 'loc-healey-carline';
       if (l.includes('millmar') && l.includes('car'))  return 'loc-millmar-carline';
       if (l.includes('millmar') && l.includes('walk')) return 'loc-millmar-walkup';
-      if (l.includes('bus')) return 'loc-bus';
-      if (l.includes('daycare') || l.includes('after')) return 'loc-daycare';
       return 'loc-default';
     }
 
