@@ -451,8 +451,20 @@
       updateSectionDropdown(cachedLogs);
       renderTable();
     }
+    function getCombinedSectionLabel(sectionStr) {
+      if (!sectionStr) return "";
+      let s = String(sectionStr).trim();
+      let upperS = s.toUpperCase();
 
-    function updateSectionDropdown(data) {
+      if (upperS === "3ECCOG" || upperS === "3PKCOB") {
+        return "3ECCOG / 3PKCOB";
+      }
+      if (upperS === "4ECCOG" || upperS === "4PKCOE") {
+        return "4ECCOG / 4PKCOE";
+      }
+      return s;
+    }
+   function updateSectionDropdown(data) {
       const selectedGrade = document.getElementById('gradeFilter').value;
       const select = document.getElementById('sectionFilter');
       const currentSelection = select.value;
@@ -465,7 +477,12 @@
         });
       }
 
-      const sections = [...new Set(filteredData.map(row => row ? row[7] : "").filter(Boolean))].sort();
+      const sections = [...new Set(
+        filteredData
+          .map(row => row ? getCombinedSectionLabel(row[7]) : "")
+          .filter(Boolean)
+      )].sort();
+
       let html = '<option value="ALL">All Sections</option>';
       sections.forEach(sec => {
         html += `<option value="${sec}">${sec}</option>`;
@@ -474,7 +491,6 @@
       select.innerHTML = html;
       select.value = sections.includes(currentSelection) ? currentSelection : 'ALL';
     }
-
     function renderTable() {
       const tbody = document.getElementById('logTableBody');
       const selectedGrade = document.getElementById('gradeFilter').value;
@@ -514,9 +530,10 @@
 
       let filtered = deduplicatedLogs.filter(row => {
         let sectionVal = row[7] || "";
+        let combinedSec = getCombinedSectionLabel(sectionVal);
         let studentGrades = getSectionGrades(sectionVal);
         let matchesGrade = (selectedGrade === 'ALL' || studentGrades.includes(selectedGrade));
-        let matchesSection = (selectedSection === 'ALL' || sectionVal === selectedSection);
+        let matchesSection = (selectedSection === 'ALL' || combinedSec === selectedSection);
         return matchesGrade && matchesSection;
       });
 
