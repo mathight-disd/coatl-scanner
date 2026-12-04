@@ -391,7 +391,18 @@
         return ["Pre-K", "Kinder", "1st Grade", "2nd Grade", "3rd Grade", "4th Grade", "5th Grade", "6th Grade", "FLS & TC"];
       }
       if (upperS.includes("FLS") || upperS.includes("TC")) return ["FLS & TC"];
-      if (upperS.includes("PK") || upperS.includes("PRE") || upperS.includes("EC")) return ["Pre-K"];
+
+      // Combine specific Pre-K / EC sections first
+      if (
+        upperS === "3ECCOG" || upperS === "3PKCOB" ||
+        upperS === "4ECCOG" || upperS === "4PKCOE" ||
+        upperS.includes("3ECCOG") || upperS.includes("3PKCOB") ||
+        upperS.includes("4ECCOG") || upperS.includes("4PKCOE") ||
+        upperS.includes("PK") || upperS.includes("PRE") || upperS.includes("EC")
+      ) {
+        return ["Pre-K"];
+      }
+
       if (["KA", "KB", "KC", "KD"].includes(upperS) || upperS.startsWith("K") || upperS.includes("KINDERGARTEN")) return ["Kinder"];
       if (upperS.startsWith("1") || upperS.includes("1ST")) return ["1st Grade"];
       if (upperS.startsWith("2") || upperS.includes("2ND")) return ["2nd Grade"];
