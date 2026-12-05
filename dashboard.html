@@ -557,7 +557,7 @@
 
         let repeatCount = checkInCounts[idVal] || 1;
         let baseFontSize = 14;
-        let dynamicFontSize = repeatCount > 1 ? Math.min(baseFontSize + ((repeatCount - 1) * 3), 24) : baseFontSize;
+        let dynamicFontSize = baseFontSize + ((repeatCount - 1) * 3);
 
         let repeatBadge = repeatCount > 1
           ? `<span style="background: #ea580c; color: white; padding: 2px 8px; border-radius: 10px; font-size: 11px; margin-left: 6px; font-weight: 900; display: inline-block; border: 1px solid #c2410c;">${repeatCount}x Today</span>`
