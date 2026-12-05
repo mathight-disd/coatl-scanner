@@ -526,6 +526,11 @@
 
       let filtered = deduplicatedLogs.filter(row => {
         let sectionVal = row[7] || "";
+        let upperSec = String(sectionVal).trim().toUpperCase();
+
+        // Always show 7A regardless of Grade Level or Section/Homeroom filter selections
+        if (upperSec === "7A" || upperSec.includes("7A")) return true;
+
         let combinedSec = getCombinedSectionLabel(sectionVal);
         let studentGrades = getSectionGrades(sectionVal);
         let matchesGrade = (selectedGrade === 'ALL' || studentGrades.includes(selectedGrade));
