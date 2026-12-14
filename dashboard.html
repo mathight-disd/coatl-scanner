@@ -395,7 +395,7 @@
         let shortName = voice.name
           .replace(/^Microsoft\s+/i, '')
           .replace(/^Google\s+/i, '')
-          .replace(/\s+-\s+English.*\$/i, '');
+          .replace(/\s+-\s+English.*$/i, '');
         let selected = (voice.voiceURI === savedVoiceURI) ? 'selected' : '';
         let safeURI = voice.voiceURI.replace(/"/g, '&quot;');
         html += `<option value="${safeURI}" ${selected}>${shortName}</option>`;
@@ -865,4 +865,140 @@
 
         let combinedSec = getCombinedSectionLabel(sectionVal);
         let studentGrades = getSectionGrades(sectionVal);
-        let matchesGrade = (selectedGrade === 'ALL' || student
+        let matchesGrade = (selectedGrade === 'ALL' || studentGrades.includes(selectedGrade));
+        let matchesSection = (selectedSections.length === 0 || selectedSections.includes(combinedSec));
+        return matchesGrade && matchesSection;
+      });
+
+      // Queue speech in chronological order (oldest new scan first) for matching 1-2 sections
+      if (canSpeakNow) {
+        let newlyArrived = [...filtered].reverse();
+        newlyArrived.forEach(row => {
+          let idVal = String(row[1] || '').trim();
+          let nameVal = String(row[6] || '').trim();
+          let locVal = String(row[2] || '').trim();
+          let sectVal = String(row[7] || '').trim();
+          let combinedSec = getCombinedSectionLabel(sectVal);
+
+          // Only speak if this student's section is explicitly one of the 1-2 checked sections
+          // (keeps 7A quiet unless 7A was specifically checked)
+          if (!selectedSections.includes(combinedSec)) return;
+          if (!idVal || !nameVal || !locVal) return;
+
+          let normalizedLoc = locVal.toLowerCase();
+          let previousLoc = lastAnnouncedLocationByStudent[idVal];
+
+          if (!previousLoc) {
+            lastAnnouncedLocationByStudent[idVal] = normalizedLoc;
+            speakAnnouncement(`${nameVal}, ${locVal}`);
+          } else if (previousLoc !== normalizedLoc) {
+            lastAnnouncedLocationByStudent[idVal] = normalizedLoc;
+            speakAnnouncement(`${nameVal}, now at ${locVal}`);
+          }
+        });
+      }
+
+      document.getElementById('recordCount').innerText = `${filtered.length} record(s) shown`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="no-data">No scans match this filter combination.</td></tr>';
+        return;
+      }
+
+      let isFilteredView = (selectedGrade !== 'ALL');
+
+      const ordinal = (n) => {
+        if (n === 1) return '1st';
+        if (n === 2) return '2nd';
+        if (n === 3) return '3rd';
+        return `${n}th`;
+      };
+
+      filtered.forEach(row => {
+        let nameVal = row[6] || 'Unknown';
+        let idVal = String(row[1] || '').trim();
+        let locVal = row[2] || 'Carline';
+        let methodVal = row[3] || 'Scanned';
+        let sectVal = row[7] || '';
+        let teachVal = row[8] || '';
+
+        let repeatCount = checkInCounts[idVal] || 1;
+        let baseFontSize = 14;
+        let dynamicFontSize = baseFontSize + ((repeatCount - 1) * 3);
+
+        let repeatBadge = repeatCount > 1
+          ? `<span style="background: #ea580c; color: white; padding: 2px 8px; border-radius: 10px; font-size: 11px; margin-left: 6px; font-weight: 900; display: inline-block; border: 1px solid #c2410c;">${repeatCount}x Today</span>`
+          : '';
+
+        let photoUrl = (studentRoster[idVal] && studentRoster[idVal].photo) ? studentRoster[idVal].photo : '';
+        let visualHtml = '';
+        if (photoUrl && String(photoUrl).startsWith('http')) {
+          visualHtml = `<img src="${photoUrl}" class="student-photo" alt="${nameVal}">`;
+        } else {
+          let initial = nameVal.charAt(0) !== 'U' ? nameVal.charAt(0) : '?';
+          visualHtml = `<div class="student-initials">${initial}</div>`;
+        }
+
+        let studentHtml = `<div class="student-cell">${visualHtml}<span style="font-size: ${dynamicFontSize}px; font-weight: ${repeatCount > 1 ? '900' : '800'}; color: var(--coatl-navy);">${nameVal}</span>${repeatBadge}</div>`;
+        let locClass = getAmenityLocationClass(locVal);
+
+        let historySubline = '';
+        if (repeatCount > 1 && Array.isArray(scanHistoryByStudent[idVal])) {
+          let collapsedSteps = [];
+          scanHistoryByStudent[idVal].forEach(step => {
+            let prev = collapsedSteps[collapsedSteps.length - 1];
+            if (!prev || prev.location.toLowerCase() !== step.location.toLowerCase()) {
+              collapsedSteps.push(step);
+            }
+          });
+          if (collapsedSteps.length > 1) {
+            let orderText = collapsedSteps
+              .map(step => `${ordinal(step.order)}: ${step.location}${step.time ? ` (${step.time})` : ''}`)
+              .join(' · ');
+            historySubline = `<div class="loc-history-inline">${orderText}</div>`;
+          }
+        }
+
+        let locationHtml = `<div><span class="location-badge ${locClass}">${locVal}</span>${historySubline}</div>`;
+        let rowStyle = getRowPastelStyle(sectVal, isFilteredView);
+        let tr = document.createElement('tr');
+
+        if (repeatCount === 2) {
+          tr.className = 'highlight-2x';
+        } else if (repeatCount === 3) {
+          tr.className = 'highlight-3x';
+        } else if (repeatCount >= 4) {
+          tr.className = 'highlight-4plus';
+        } else if (rowStyle && isFilteredView) {
+          tr.setAttribute('style', rowStyle);
+        }
+
+        tr.innerHTML = '<td>' + studentHtml + '</td>' +
+                       '<td>' + idVal + '</td>' +
+                       '<td>' + locationHtml + '</td>' +
+                       '<td><span style="background:rgba(255,255,255,0.7); color:#334155; padding:3px 8px; border-radius:4px; font-size:11px; border:1px solid rgba(0,0,0,0.1);">' + methodVal + '</span></td>' +
+                       '<td><span class="section-text">' + sectVal + '</span></td>' +
+                       '<td>' + teachVal + '</td>';
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Run hydration immediately—don't even wait for window.onload
+    hydrateFromLocalCache();
+
+    window.onload = function() {
+      // 1. Fetch live logs FIRST so the table updates immediately
+      fetchLogs();
+
+      // 2. Stagger the heavy roster fetch by 1.5s if not already cached
+      setTimeout(function() {
+        fetchRoster(false);
+      }, 1500);
+
+      // 3. Poll every 4s + random jitter, skipping if previous request is still running
+      let jitter = Math.floor(Math.random() * 1000);
+      setInterval(fetchLogs, 4000 + jitter);
+    };
+  </script>
+</body>
+</html>
