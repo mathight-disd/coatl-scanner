@@ -64,6 +64,26 @@
     .refresh-roster-btn:hover {
       background: #e2e8f0;
     }
+    .voice-toggle-btn {
+      background: #f8fafc;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .voice-toggle-btn:hover {
+      background: #e2e8f0;
+    }
+    .voice-toggle-btn.active {
+      background: #dcfce7;
+      color: #166534;
+      border-color: #86efac;
+      box-shadow: 0 0 0 2px rgba(22, 101, 52, 0.12);
+    }
     .controls-bar {
       background: var(--coatl-card-bg);
       padding: 15px 20px;
@@ -264,6 +284,7 @@
         </div>
       </div>
       <div class="header-right">
+        <button class="voice-toggle-btn" id="voiceToggleBtn" onclick="toggleVoiceAlerts()" title="Read student names aloud when 1 or 2 class sections are filtered">🔇 Voice Off</button>
         <button class="refresh-roster-btn" onclick="forceRefreshRoster()" title="Reload student names and photos from Google Sheets">↻ Sync Roster</button>
         <div class="status-badge" id="liveStatus">🟢 Live Feed Active</div>
       </div>
@@ -330,6 +351,68 @@
     let studentRoster = {};
     let isFetchingLogs = false;
     let selectedSections = []; // Empty array means "All Sections"
+
+    // Voice Announcement State
+    let voiceEnabled = false;
+    let lastAnnouncedLocationByStudent = {}; // Tracks last spoken location per student ID
+
+    function toggleVoiceAlerts() {
+      const btn = document.getElementById('voiceToggleBtn');
+      if (!('speechSynthesis' in window)) {
+        alert("This browser does not support voice announcements.");
+        return;
+      }
+
+      voiceEnabled = !voiceEnabled;
+
+      if (voiceEnabled) {
+        btn.classList.add('active');
+        btn.innerText = '🔊 Voice On';
+
+        // Snapshot all currently loaded students so existing scans aren't read in a burst
+        snapshotCurrentScansAsSeen();
+
+        // Direct user-click utterance unlocks Chrome/Safari speech synthesis policy
+        window.speechSynthesis.cancel();
+        let primer = new SpeechSynthesisUtterance("Voice alerts active.");
+        primer.rate = 1.05;
+        primer.volume = 1.0;
+        window.speechSynthesis.speak(primer);
+      } else {
+        btn.classList.remove('active');
+        btn.innerText = '🔇 Voice Off';
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function snapshotCurrentScansAsSeen() {
+      lastAnnouncedLocationByStudent = {};
+      if (!Array.isArray(cachedLogs)) return;
+
+      let chronological = [...cachedLogs].sort((a, b) => {
+        let timeA = (a && a[0]) ? new Date(a[0]).getTime() : 0;
+        let timeB = (b && b[0]) ? new Date(b[0]).getTime() : 0;
+        return (isNaN(timeA) ? 0 : timeA) - (isNaN(timeB) ? 0 : timeB);
+      });
+
+      chronological.forEach(row => {
+        if (!row || row.length < 3) return;
+        let id = String(row[1] || '').trim();
+        let loc = String(row[2] || '').trim().toLowerCase();
+        if (id && loc) {
+          lastAnnouncedLocationByStudent[id] = loc;
+        }
+      });
+    }
+
+    function speakAnnouncement(text) {
+      if (!voiceEnabled || !('speechSynthesis' in window)) return;
+      let utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1.02;
+      utterance.pitch = 1.0;
+      utterance.volume = 1.0;
+      window.speechSynthesis.speak(utterance);
+    }
 
     function toggleSectionMenu(e) {
       e.stopPropagation();
@@ -604,6 +687,10 @@
         selectedSections = selectedSections.filter(item => item !== val);
       }
       updateSectionButtonLabel();
+      // Snapshot current visible scans when switching sections so changing filters doesn't trigger a burst
+      if (voiceEnabled) {
+        snapshotCurrentScansAsSeen();
+      }
       renderTable();
     }
 
@@ -679,6 +766,9 @@
       });
       let deduplicatedLogs = Array.from(uniqueMap.values());
 
+      // Voice Announcement Check: Only when Voice is ON and 1 or 2 sections are checked
+      const canSpeakNow = voiceEnabled && (selectedSections.length === 1 || selectedSections.length === 2);
+
       let filtered = deduplicatedLogs.filter(row => {
         let sectionVal = row[7] || "";
         let upperSec = String(sectionVal).trim().toUpperCase();
@@ -692,6 +782,34 @@
         let matchesSection = (selectedSections.length === 0 || selectedSections.includes(combinedSec));
         return matchesGrade && matchesSection;
       });
+
+      // Queue speech in chronological order (oldest new scan first) for matching 1-2 sections
+      if (canSpeakNow) {
+        let newlyArrived = [...filtered].reverse();
+        newlyArrived.forEach(row => {
+          let idVal = String(row[1] || '').trim();
+          let nameVal = String(row[6] || '').trim();
+          let locVal = String(row[2] || '').trim();
+          let sectVal = String(row[7] || '').trim();
+          let combinedSec = getCombinedSectionLabel(sectVal);
+
+          // Only speak if this student's section is explicitly one of the 1-2 checked sections
+          // (keeps 7A quiet unless 7A was specifically checked)
+          if (!selectedSections.includes(combinedSec)) return;
+          if (!idVal || !nameVal || !locVal) return;
+
+          let normalizedLoc = locVal.toLowerCase();
+          let previousLoc = lastAnnouncedLocationByStudent[idVal];
+
+          if (!previousLoc) {
+            lastAnnouncedLocationByStudent[idVal] = normalizedLoc;
+            speakAnnouncement(`${nameVal}, ${locVal}`);
+          } else if (previousLoc !== normalizedLoc) {
+            lastAnnouncedLocationByStudent[idVal] = normalizedLoc;
+            speakAnnouncement(`${nameVal}, now at ${locVal}`);
+          }
+        });
+      }
 
       document.getElementById('recordCount').innerText = `${filtered.length} record(s) shown`;
 
