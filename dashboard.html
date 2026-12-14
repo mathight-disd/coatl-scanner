@@ -853,8 +853,8 @@
       });
       let deduplicatedLogs = Array.from(uniqueMap.values());
 
-      // Voice Announcement Check: Only when Voice is ON and 1 or 2 sections are checked
-      const canSpeakNow = voiceEnabled && (selectedSections.length === 1 || selectedSections.length === 2);
+     // Voice Announcement Check: Only when Voice is ON and 1 to 3 sections are checked
+      const canSpeakNow = voiceEnabled && (selectedSections.length >= 1 && selectedSections.length <= 3);
 
       let filtered = deduplicatedLogs.filter(row => {
         let sectionVal = row[7] || "";
